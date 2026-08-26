@@ -1,0 +1,68 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: k8srequiredcontainersecurity
+spec:
+  crd:
+    spec:
+      names:
+        kind: K8sRequiredContainerSecurity
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package k8srequiredcontainersecurity
+
+        input_containers[container] {
+          container := input.review.object.spec.containers[_]
+        }
+
+        input_containers[container] {
+          container := input.review.object.spec.initContainers[_]
+        }
+
+        input_containers[container] {
+          container := input.review.object.spec.ephemeralContainers[_]
+        }
+
+        runs_as_non_root(container) {
+          container_sc := object.get(container, "securityContext", {})
+          object.get(container_sc, "runAsNonRoot", false) == true
+        }
+
+        runs_as_non_root(container) {
+          container_sc := object.get(container, "securityContext", {})
+          object.get(container_sc, "runAsNonRoot", "unset") == "unset"
+          pod_sc := object.get(input.review.object.spec, "securityContext", {})
+          object.get(pod_sc, "runAsNonRoot", false) == true
+        }
+
+        runs_as_root(container) {
+          container_sc := object.get(container, "securityContext", {})
+          object.get(container_sc, "runAsUser", -1) == 0
+        }
+
+        runs_as_root(container) {
+          container_sc := object.get(container, "securityContext", {})
+          object.get(container_sc, "runAsUser", "unset") == "unset"
+          pod_sc := object.get(input.review.object.spec, "securityContext", {})
+          object.get(pod_sc, "runAsUser", -1) == 0
+        }
+
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          not runs_as_non_root(container)
+          msg := sprintf("container %q must set runAsNonRoot: true", [container.name])
+        }
+
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          runs_as_root(container)
+          msg := sprintf("container %q must not use runAsUser: 0", [container.name])
+        }
+
+        violation[{"msg": msg}] {
+          container := input_containers[_]
+          container_sc := object.get(container, "securityContext", {})
+          object.get(container_sc, "readOnlyRootFilesystem", false) != true
+          msg := sprintf("container %q must set readOnlyRootFilesystem: true", [container.name])
+        }

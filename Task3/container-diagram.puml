@@ -1,0 +1,43 @@
+@startuml
+!include <C4/C4_Container>
+skinparam backgroundColor #FFFFFF
+
+' c4plantuml-state: mixed (существующие и целевые контейнеры)
+' c4plantuml-scope: изменяемый фрагмент группы сервисов ЖКУ
+' c4plantuml-evidence: C4E-0001,C4E-0002,C4E-0003,C4E-0005,C4E-0006,C4E-0007,C4E-0008,C4E-0009
+
+title PropDevelopment — контейнеры интеллектуального доступа
+
+Person(owner, "Собственник", "Пользователь текущего мобильного приложения")
+Person(manager, "Сотрудник управляющей компании", "Управляет объектами и разбирает обращения")
+
+System_Boundary(prop, "PropDevelopment") {
+  Container(mobile, "Витрина сервисов для собственников", "iOS, Android", "Существующее мобильное приложение")
+  Container(auth, "auth-service-1", "Keycloak", "Аутентифицирует пользователей и выдаёт токены")
+  Container(tenant, "tenant-core-app", "Kotlin, Spring Boot", "Существующая точка входа в услуги собственника")
+  Container(crm, "CRM", "Kotlin, Spring Boot", "Хранит связь собственника с объектом недвижимости")
+  Container(smart, "smart-access-service [новый]", "Kotlin, Spring Boot", "Проверяет права, управляет разрешениями и командами")
+  ContainerDb(smart_db, "smart-access-db [новый]", "PostgreSQL", "Идентификаторы устройств, разрешения и история команд; без биометрических шаблонов и видео")
+  Container(gateway, "partner-integration-gateway [новый]", "API Gateway", "Проверяет и нормализует весь обмен с партнёром")
+}
+
+System_Ext(platform, "Внешняя платформа интеллектуального доступа", "Распознаёт лица и номера, управляет оборудованием")
+System_Ext(intercom, "Интеллектуальный домофон", "Домофон и считыватель")
+System_Ext(barrier, "Интеллектуальный шлагбаум", "Камера распознавания номера и привод")
+
+Rel(owner, mobile, "Использует")
+Rel(manager, tenant, "Настраивает объекты и рассматривает инциденты", "HTTPS")
+Rel(mobile, auth, "Входит в систему", "OpenID Connect Authorization Code + PKCE")
+Rel(mobile, tenant, "Управляет доступом и получает события", "REST/HTTPS + JWT")
+Rel(tenant, smart, "Передаёт команду и контекст пользователя", "Внутренний HTTPS, взаимный TLS")
+Rel(smart, crm, "Проверяет связь собственника с квартирой и ЖК", "REST/HTTPS")
+Rel(smart, smart_db, "Читает правила, сохраняет команды и события", "JDBC/TLS")
+Rel(smart, gateway, "Передаёт команды и получает нормализованные события", "Внутренний HTTPS, взаимный TLS")
+Rel(gateway, platform, "Команды и правила доступа", "REST/HTTPS, взаимный TLS, OAuth 2.0 Client Credentials")
+Rel(platform, gateway, "Подписанные события и статусы", "Webhook/HTTPS, взаимный TLS")
+Rel(platform, mobile, "Передаёт видеозвонок без серверного хранения", "WebRTC, DTLS-SRTP, краткоживущая сессия")
+Rel(platform, intercom, "Распознавание и команда открытия", "Защищённый протокол поставщика")
+Rel(platform, barrier, "Распознавание и команда открытия", "Защищённый протокол поставщика")
+
+SHOW_LEGEND()
+@enduml

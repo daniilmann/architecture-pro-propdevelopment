@@ -1,0 +1,40 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  - level: RequestResponse
+    verbs:
+      - create
+      - update
+      - patch
+    resources:
+      - group: ""
+        resources:
+          - pods
+    namespaces:
+      - audit-zone
+  - level: Request
+    verbs:
+      - create
+      - update
+      - patch
+      - delete
+    resources:
+      - group: templates.gatekeeper.sh
+        resources:
+          - constrainttemplates
+      - group: constraints.gatekeeper.sh
+        resources:
+          - "*"
+  - level: Metadata
+    verbs:
+      - create
+      - update
+      - patch
+      - delete
+    resources:
+      - group: ""
+        resources:
+          - namespaces
+  - level: Metadata

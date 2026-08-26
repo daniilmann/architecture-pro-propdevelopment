@@ -1,0 +1,15 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredContainerSecurity
+metadata:
+  name: audit-zone-require-container-security
+spec:
+  enforcementAction: deny
+  match:
+    kinds:
+      - apiGroups:
+          - ""
+        kinds:
+          - Pod
+    namespaceSelector:
+      matchLabels:
+        security.prodevelopment.local/container-policy: restricted
